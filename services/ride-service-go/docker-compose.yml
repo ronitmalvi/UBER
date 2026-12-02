@@ -1,0 +1,71 @@
+# Local stack: PostgreSQL + Redis + user-auth + ride-service.
+#   docker compose up -d postgres redis      -> only infra, run the Go app with `go run ./cmd/server`
+#   docker compose up --build                -> everything in containers
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: uber
+      POSTGRES_PASSWORD: uber
+      POSTGRES_DB: rides
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U uber -d rides"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  ride-service:
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      APP_NAME: ride-service
+      SERVER_PORT: "8080"
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: uber
+      DB_PASSWORD: uber
+      DB_NAME: rides
+      DB_SSLMODE: disable
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      JWT_SECRET: local-dev-secret-change-me-32-chars-min
+    ports:
+      - "8080:8080"
+
+  user-auth:
+    build: ../user-auth
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: "4000"
+      JWT_SECRET: local-dev-secret-change-me-32-chars-min
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: uber
+      DB_PASSWORD: uber
+      DB_NAME: rides
+      DB_SSLMODE: disable
+    ports:
+      - "4000:4000"
+
+volumes:
+  pgdata:

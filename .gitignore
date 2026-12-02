@@ -14,8 +14,9 @@
 # Vendor
 vendor/
 
-# Environment
-.env
+# Environment (any .env* file except the committed examples)
+.env*
+!.env.example
 
 # IDE
 .vscode/
@@ -24,3 +25,6 @@ vendor/
 # OS
 .DS_Store
 Thumbs.db
+
+# Node
+node_modules/

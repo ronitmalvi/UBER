@@ -3,7 +3,9 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 
+	apperrors "github.com/ronitmalvi/UBER/ride-service-go/internal/errors"
 	"github.com/ronitmalvi/UBER/ride-service-go/internal/event"
 	"github.com/ronitmalvi/UBER/ride-service-go/internal/model"
 )
@@ -22,12 +24,28 @@ func (s *RideService) HandleDriverAssigned(
 		return err
 	}
 
-	ride.DriverID = &assigned.DriverID
-	ride.Status = model.RideDriverAssigned
+	// A duplicate event for the same driver is safe to ignore.
+	if ride.DriverID != nil {
+		if *ride.DriverID == assigned.DriverID {
+			return nil
+		}
 
-	if err := s.repo.Update(ride); err != nil {
-		return err
+		return fmt.Errorf(
+			"%w: ride %d is already assigned to driver %d",
+			apperrors.ErrInvalidStateTransition,
+			ride.ID,
+			*ride.DriverID,
+		)
 	}
 
-	return nil
+	// Do not assign a ride that is no longer awaiting assignment
+	// (e.g. the rider cancelled while matching was running).
+	if err := ride.TransitionTo(model.RideDriverAssigned, s.now()); err != nil {
+		return fmt.Errorf("ride %d is not awaiting driver assignment: %w", ride.ID, err)
+	}
+
+	driverID := assigned.DriverID
+	ride.DriverID = &driverID
+
+	return s.repo.Update(ride)
 }

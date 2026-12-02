@@ -3,6 +3,7 @@ package redis
 
 import (
 	"context"
+	"crypto/tls"
 	"fmt"
 
 	goredis "github.com/redis/go-redis/v9"
@@ -12,12 +13,22 @@ import (
 
 func Connect(cfg *config.Config) (*goredis.Client, error) {
 
-	client := goredis.NewClient(&goredis.Options{
+	options := &goredis.Options{
 		Addr:     fmt.Sprintf("%s:%s", cfg.RedisHost, cfg.RedisPort),
 		Username: cfg.RedisUsername,
 		Password: cfg.RedisPassword,
 		DB:       cfg.RedisDB,
-	})
+	}
+
+	// Managed Redis (Upstash, Redis Cloud with TLS, ...) requires an encrypted connection.
+	if cfg.RedisTLS {
+		options.TLSConfig = &tls.Config{
+			MinVersion: tls.VersionTLS12,
+			ServerName: cfg.RedisHost,
+		}
+	}
+
+	client := goredis.NewClient(options)
 
 	ctx := context.Background()
 
@@ -26,4 +37,4 @@ func Connect(cfg *config.Config) (*goredis.Client, error) {
 	}
 
 	return client, nil
-}
+}

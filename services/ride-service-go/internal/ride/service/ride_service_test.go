@@ -4,10 +4,11 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/ronitmalvi/UBER/ride-service-go/internal/event"
-	"github.com/ronitmalvi/UBER/ride-service-go/internal/ride/handler/dto"
 	"github.com/ronitmalvi/UBER/ride-service-go/internal/model"
+	"github.com/ronitmalvi/UBER/ride-service-go/internal/ride/handler/dto"
 )
 
 // fakeRideRepository replaces the real database in unit tests.
@@ -60,6 +61,42 @@ func (f *fakeRideRepository) GetByID(id uint) (*model.Ride, error) {
 	}
 
 	return ride, nil
+}
+
+func (f *fakeRideRepository) List(filter RideFilter) ([]model.Ride, error) {
+	var out []model.Ride
+	for _, r := range f.rides {
+		if filter.RiderID != 0 && r.RiderID != filter.RiderID {
+			continue
+		}
+		if filter.DriverID != 0 && (r.DriverID == nil || *r.DriverID != filter.DriverID) {
+			continue
+		}
+		if filter.Status != "" && r.Status != filter.Status {
+			continue
+		}
+		out = append(out, *r)
+	}
+	return out, nil
+}
+
+func (f *fakeRideRepository) HasActiveRide(riderID uint) (bool, error) {
+	for _, r := range f.rides {
+		if r.RiderID == riderID && r.IsActive() {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (f *fakeRideRepository) FindAwaitingDriver(createdBefore time.Time, limit int) ([]model.Ride, error) {
+	var out []model.Ride
+	for _, r := range f.rides {
+		if r.Status == model.RideRequested && r.DriverID == nil && r.CreatedAt.Before(createdBefore) {
+			out = append(out, *r)
+		}
+	}
+	return out, nil
 }
 
 func TestCreateRideSuccessPublishesEvent(t *testing.T) {
