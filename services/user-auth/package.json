@@ -4,25 +4,18 @@
   "description": "Authentication service: rider/driver accounts and JWT issuing",
   "main": "index.js",
   "scripts": {
-    "start": "node index.js",
-    "dev": "nodemon index.js",
-    "test": "node --test --test-concurrency=1"
+    "test": "npm test",
+    "dev": "nodemon index.js"
   },
   "author": "durgesh",
   "license": "ISC",
-  "engines": {
-    "node": ">=20"
-  },
   "dependencies": {
-    "bcryptjs": "^3.0.2",
-    "dotenv": "^17.2.3",
-    "express": "^5.1.0",
-    "jsonwebtoken": "^9.0.2",
-    "pg": "^8.16.3",
-    "zod": "^4.1.12"
+    "@supabase/supabase-js": "^2.110.8",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
-    "nodemon": "^3.1.10",
-    "supertest": "^7.1.4"
+    "nodemon": "^3.1.14"
   }
 }
