@@ -1,7 +1,7 @@
 {
   "name": "user-auth",
   "version": "1.0.0",
-  "description": "node js application for user management",
+  "description": "Authentication service: rider/driver accounts and JWT issuing",
   "main": "index.js",
   "scripts": {
     "test": "npm test",

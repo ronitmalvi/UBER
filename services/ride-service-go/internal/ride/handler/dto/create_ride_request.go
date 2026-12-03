@@ -1,8 +1,8 @@
 package dto
 
 type CreateRideRequest struct {
-
-	RiderID uint `json:"rider_id"`
+	// Set from the access token, never from the request body.
+	RiderID uint `json:"-"`
 
 	PickupLatitude float64 `json:"pickup_latitude"`
 

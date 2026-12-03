@@ -14,6 +14,9 @@
 # Vendor
 vendor/
 
+# Environment (any .env* file except the committed examples)
+.env*
+!.env.example
 # Node
 node_modules
 
@@ -30,3 +33,6 @@ node_modules
 # OS
 .DS_Store
 Thumbs.db
+
+# Node
+node_modules/

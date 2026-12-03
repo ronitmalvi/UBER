@@ -1,19 +1,11 @@
 package service
 
-import (
-	"context"
-	"github.com/ronitmalvi/UBER/ride-service-go/internal/driver/dhandler/dto"
-)
+import "context"
 
+// DriverMatcher is the slice of the driver service that ride logic may need.
+// Kept as an interface so the ride service does not depend on the driver
+// package directly (Dependency Inversion).
 type DriverMatcher interface {
-	FindBestDriver(
-		ctx context.Context,
-		latitude float64,
-		longitude float64,
-		radiusKm float64,
-	) (*dto.BestDriver, error)
-	MarkBusy(
-		ctx context.Context,
-		driverID uint,
-	) error
+	Reserve(ctx context.Context, driverID uint) (bool, error)
+	MarkAvailable(ctx context.Context, driverID uint) error
 }
