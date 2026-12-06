@@ -3,9 +3,14 @@ package dservice
 import (
 	"context"
 	"fmt"
+	"time"
+
+	"go.uber.org/zap"
 
 	apperrors "github.com/ronitmalvi/UBER/ride-service-go/internal/errors"
+	"github.com/ronitmalvi/UBER/ride-service-go/internal/event"
 	"github.com/ronitmalvi/UBER/ride-service-go/internal/redis"
+	"github.com/ronitmalvi/UBER/ride-service-go/internal/utils"
 )
 
 // UpdateLocation stores the driver's position. Only drivers that are online
@@ -36,7 +41,20 @@ func (s *DriverService) UpdateLocation(
 	}
 
 	if driver.IsAvailable {
-		return redis.AddAvailableDriver(ctx, s.redisClient, driverID, latitude, longitude)
+		if err := redis.AddAvailableDriver(ctx, s.redisClient, driverID, latitude, longitude); err != nil {
+			return err
+		}
+	}
+
+	// Live tracking is best effort: never fail the location update for it.
+	if err := s.eventBus.Publish(ctx, event.DriverLocationUpdated{
+		DriverID:  driverID,
+		Latitude:  latitude,
+		Longitude: longitude,
+		OnTrip:    !driver.IsAvailable,
+		At:        time.Now(),
+	}); err != nil {
+		utils.L().Warn("publishing driver location failed", zap.Uint("driver_id", driverID), zap.Error(err))
 	}
 
 	return nil

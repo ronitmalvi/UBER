@@ -25,6 +25,7 @@ Tables `app_users` and `refresh_tokens` are created on start.
 | POST | `/logout` | `refresh_token` | 204 |
 | GET | `/me` | header `Authorization: Bearer <access_token>` | user |
 | GET | `/health` (no prefix) | | |
+| GET | `/metrics` (no prefix) | | Prometheus metrics (bearer token if `METRICS_TOKEN` is set) |
 
 Token response:
 ```json

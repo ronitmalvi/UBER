@@ -1,0 +1,10 @@
+# Auto-loads every dashboard JSON in the folder below.
+# Copy into <grafana>/conf/provisioning/dashboards/ and set `path` to where
+# the dashboards folder is on your machine.
+apiVersion: 1
+providers:
+  - name: uber-backend
+    folder: Uber Backend
+    type: file
+    options:
+      path: D:/Projects/Uber-backend/UBER/deployments/monitoring/grafana/dashboards

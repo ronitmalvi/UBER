@@ -133,6 +133,39 @@ func (s *RideService) GetRideForActor(
 	return ride, nil
 }
 
+// ActiveRideForRider implements realtime.RideLookup.
+func (s *RideService) ActiveRideForRider(riderID uint) (*model.Ride, error) {
+	return s.repo.FindActive(Actor{RiderID: riderID})
+}
+
+// ActiveRideForDriver implements realtime.RideLookup.
+func (s *RideService) ActiveRideForDriver(driverID uint) (*model.Ride, error) {
+	return s.repo.FindActive(Actor{DriverID: driverID})
+}
+
+// publishStatus announces a state change. Live updates are best effort, so
+// a failure is logged and never fails the ride operation itself.
+func (s *RideService) publishStatus(ctx context.Context, ride *model.Ride) {
+	err := s.eventBus.Publish(ctx, event.RideStatusChanged{
+		RideID:               ride.ID,
+		RiderID:              ride.RiderID,
+		DriverID:             ride.DriverID,
+		Status:               string(ride.Status),
+		PickupLatitude:       ride.PickupLatitude,
+		PickupLongitude:      ride.PickupLongitude,
+		DestinationLatitude:  ride.DestinationLatitude,
+		DestinationLongitude: ride.DestinationLongitude,
+		EstimatedFare:        ride.EstimatedFare,
+		FinalFare:            ride.FinalFare,
+		CancelReason:         ride.CancelReason,
+		RequestedAt:          ride.CreatedAt,
+		At:                   s.now(),
+	})
+	if err != nil {
+		utils.L().Warn("publishing ride status failed", zap.Uint("ride_id", ride.ID), zap.Error(err))
+	}
+}
+
 func (s *RideService) ListRides(filter RideFilter) ([]model.Ride, error) {
 	if filter.Limit <= 0 {
 		filter.Limit = defaultListLimit

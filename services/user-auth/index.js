@@ -1,24 +1,24 @@
-const express = require("express");
-const { createClient } = require("@supabase/supabase-js");
-const { logdata } = require("./supaclient");
-const notFound = require("./middleware/notFound");
-const errorHandler = require("./middleware/errorhandler");
+const config = require("./config");
+const { pool } = require("./db");
+const { migrate } = require("./db/migrate");
+const { createApp } = require("./app");
 
-const UserRouter = require("./routes/UserRouter");
+async function main() {
+  await migrate();
 
-require("dotenv").config();
-const app = express();
+  const server = createApp().listen(config.port, () => {
+    console.log(`user-auth running at http://localhost:${config.port}`);
+  });
 
-app.use(express.json());
+  const shutdown = () => {
+    console.log("Shutting down...");
+    server.close(() => pool.end().then(() => process.exit(0)));
+  };
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
+}
 
-app.get("/loginUser", async (req, res) => {
-  logdata(req, res);
-});
-
-app.use("/api/v1/user_auth", UserRouter);
-app.use(errorHandler);
-app.use(notFound);
-
-app.listen(process.env.PORT, () => {
-  console.log(`Server is running at http://localhost:${process.env.PORT}`);
+main().catch((err) => {
+  console.error("Failed to start user-auth:", err.message);
+  process.exit(1);
 });

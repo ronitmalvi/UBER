@@ -19,7 +19,9 @@ import (
 	"github.com/ronitmalvi/UBER/ride-service-go/internal/driver/drepository"
 	"github.com/ronitmalvi/UBER/ride-service-go/internal/driver/dservice"
 	"github.com/ronitmalvi/UBER/ride-service-go/internal/event"
+	"github.com/ronitmalvi/UBER/ride-service-go/internal/metrics"
 	"github.com/ronitmalvi/UBER/ride-service-go/internal/model"
+	"github.com/ronitmalvi/UBER/ride-service-go/internal/realtime"
 	"github.com/ronitmalvi/UBER/ride-service-go/internal/redis"
 	"github.com/ronitmalvi/UBER/ride-service-go/internal/ride/handler"
 	"github.com/ronitmalvi/UBER/ride-service-go/internal/ride/repository"
@@ -73,7 +75,24 @@ func New(cfg *config.Config) (*Application, error) {
 	bus.Subscribe(event.EventRideCompleted, driverService.HandleRideCompleted)
 	bus.Subscribe(event.EventRideCancelled, driverService.HandleRideCancelled)
 
-	router := gin.Default()
+	// Live updates over WebSocket.
+	hub := realtime.NewHub()
+	realtime.NewNotifier(hub, rideService).Register(bus)
+
+	// Prometheus metrics: HTTP traffic, ride outcomes, live gauges.
+	appMetrics := metrics.New(metrics.Gauges{
+		AvailableDrivers: driverService.CountAvailable,
+		LiveConnections:  hub.Connections,
+	})
+	appMetrics.Register(bus)
+
+	router := gin.New()
+	router.Use(
+		// /ws carries the token in the query string; keep it out of the logs.
+		gin.LoggerWithConfig(gin.LoggerConfig{SkipPaths: []string{"/ws", "/metrics"}}),
+		gin.Recovery(),
+		appMetrics.Middleware(),
+	)
 	routes.RegisterRoutes(
 		router,
 		cfg,
@@ -81,6 +100,8 @@ func New(cfg *config.Config) (*Application, error) {
 		driverService,
 		handler.NewRideHandler(rideService),
 		dhandler.NewDriverHandler(driverService),
+		realtime.NewHandler(hub, verifier, driverService, rideService),
+		appMetrics.Handler(cfg.MetricsToken),
 	)
 
 	return &Application{

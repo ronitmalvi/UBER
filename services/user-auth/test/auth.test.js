@@ -171,3 +171,22 @@ test("unknown route and malformed JSON", async () => {
     .send("{bad json");
   assert.equal(res.status, 400);
 });
+
+test("metrics expose request counts and auth outcomes", async () => {
+  const body = newUser();
+  await request(app).post("/api/v1/auth/register").send(body);
+  await request(app).post("/api/v1/auth/login").send({ email: body.email, password: "wrong-password" });
+  await request(app).get(`/api/v1/auth/does-not-exist-${run}`);
+
+  const res = await request(app).get("/metrics");
+  assert.equal(res.status, 200);
+
+  const text = res.text;
+  assert.match(text, /auth_events_total\{action="register",result="success",service="user-auth"\} \d+/);
+  assert.match(text, /auth_events_total\{action="login",result="failure",service="user-auth"\} \d+/);
+  assert.match(text, /http_requests_total\{method="POST",route="\/api\/v1\/auth\/login",status="401",service="user-auth"\} \d+/);
+  assert.match(text, /http_requests_total\{method="GET",route="unmatched",status="404",service="user-auth"\} \d+/);
+  assert.match(text, /process_cpu_seconds_total/);
+  // raw URLs must never become labels
+  assert.doesNotMatch(text, new RegExp(`does-not-exist-${run}`));
+});

@@ -86,6 +86,29 @@ func (r *RideRepository) HasActiveRide(riderID uint) (bool, error) {
 	return count > 0, err
 }
 
+func (r *RideRepository) FindActive(actor service.Actor) (*model.Ride, error) {
+	query := r.db.Where("status NOT IN ?",
+		[]model.RideStatus{model.RideCompleted, model.RideCancelled})
+
+	switch {
+	case actor.RiderID != 0:
+		query = query.Where("rider_id = ?", actor.RiderID)
+	case actor.DriverID != 0:
+		query = query.Where("driver_id = ?", actor.DriverID)
+	default:
+		return nil, nil
+	}
+
+	var rides []model.Ride
+	if err := query.Order("created_at DESC").Limit(1).Find(&rides).Error; err != nil {
+		return nil, err
+	}
+	if len(rides) == 0 {
+		return nil, nil
+	}
+	return &rides[0], nil
+}
+
 func (r *RideRepository) FindAwaitingDriver(
 	createdBefore time.Time,
 	limit int,
