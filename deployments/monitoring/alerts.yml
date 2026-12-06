@@ -1,0 +1,74 @@
+# Alert rules. Firing alerts show at http://localhost:9090/alerts.
+# To get notified (email, Slack, ...) add Alertmanager later.
+groups:
+  - name: availability
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.job }} is down"
+          description: "Prometheus has not been able to scrape {{ $labels.job }} ({{ $labels.instance }}) for 1 minute."
+
+      - alert: HighErrorRate
+        expr: |
+          sum by (job) (rate(http_requests_total{status=~"5.."}[5m]))
+            / sum by (job) (rate(http_requests_total[5m])) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.job }}: more than 5% of requests fail"
+          description: "{{ $value | humanizePercentage }} of requests returned 5xx over the last 5 minutes."
+
+      - alert: SlowRequests
+        expr: |
+          histogram_quantile(0.95, sum by (job, le) (rate(http_request_duration_seconds_bucket[5m]))) > 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.job }}: p95 latency above 1 s"
+          description: "95% of requests are slower than {{ $value | humanizeDuration }}."
+
+  - name: rides
+    rules:
+      - alert: SlowDriverAssignment
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(ride_time_to_assign_seconds_bucket[15m]))) > 60
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Riders wait more than a minute for a driver"
+          description: "p95 time to assign a driver is {{ $value | humanizeDuration }}."
+
+      - alert: RidesExpiring
+        expr: increase(ride_expired_total[15m]) > 3
+        labels:
+          severity: warning
+        annotations:
+          summary: "Rides are expiring with no driver"
+          description: "{{ $value }} rides were cancelled in the last 15 minutes because no driver was found."
+
+      - alert: DriverIndexUnavailable
+        expr: drivers_available < 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Cannot read available drivers from Redis"
+          description: "The ride service reports -1 for drivers_available: Redis is unreachable, so matching is failing."
+
+  - name: security
+    rules:
+      - alert: LoginFailureSpike
+        expr: sum(rate(auth_events_total{action="login", result="failure"}[5m])) > 1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Many failed logins"
+          description: "{{ $value | humanize }} failed logins per second for 5 minutes: possible password guessing."

@@ -261,3 +261,50 @@ func TestGetRideForActorOnlyShowsOwnRides(t *testing.T) {
 		t.Errorf("other driver must not see the ride, got %v", err)
 	}
 }
+
+func TestEveryStateChangeIsPublished(t *testing.T) {
+	repo := newFakeRideRepository()
+	bus := event.NewInMemoryBus()
+	svc := NewRideService(repo, bus)
+
+	var statuses []string
+	bus.Subscribe(event.EventRideStatusChanged, func(ctx context.Context, e event.Event) error {
+		statuses = append(statuses, e.(event.RideStatusChanged).Status)
+		return nil
+	})
+	bus.Subscribe(event.EventRideRequested, func(ctx context.Context, e event.Event) error {
+		return bus.Publish(ctx, event.DriverAssigned{RideID: e.(event.RideRequested).RideID, DriverID: testDriverID})
+	})
+	bus.Subscribe(event.EventDriverAssigned, svc.HandleDriverAssigned)
+
+	ctx := context.Background()
+	ride, err := svc.CreateRide(ctx, &dto.CreateRideRequest{
+		RiderID: 10, PickupLatitude: 28.6, PickupLongitude: 77.2,
+		DestinationLatitude: 28.5, DestinationLongitude: 77.3,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if active, _ := svc.ActiveRideForDriver(testDriverID); active == nil || active.ID != ride.ID {
+		t.Fatal("expected the ride to be the driver's active ride")
+	}
+
+	_, _ = svc.MarkDriverArrived(ctx, ride.ID, testDriverID)
+	_, _ = svc.StartRide(ctx, ride.ID, testDriverID)
+	_, _ = svc.CompleteRide(ctx, ride.ID, testDriverID)
+
+	want := []string{"DRIVER_ASSIGNED", "DRIVER_ARRIVED", "STARTED", "COMPLETED"}
+	if len(statuses) != len(want) {
+		t.Fatalf("expected %v, got %v", want, statuses)
+	}
+	for i := range want {
+		if statuses[i] != want[i] {
+			t.Fatalf("expected %v, got %v", want, statuses)
+		}
+	}
+
+	if active, _ := svc.ActiveRideForRider(10); active != nil {
+		t.Fatal("completed ride must not be active")
+	}
+}

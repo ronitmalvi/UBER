@@ -35,4 +35,7 @@ module.exports = {
   },
 
   bcryptRounds: Number(process.env.BCRYPT_ROUNDS || 10),
+
+  // When set, GET /metrics requires "Authorization: Bearer <token>".
+  metricsToken: process.env.METRICS_TOKEN || "",
 };

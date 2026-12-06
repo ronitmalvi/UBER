@@ -88,3 +88,8 @@ func (s *DriverService) MarkAvailable(ctx context.Context, driverID uint) error 
 
 	return redis.AddAvailableDriver(ctx, s.redisClient, driverID, pos.Latitude, pos.Longitude)
 }
+
+// CountAvailable reports how many drivers can be matched right now (for metrics).
+func (s *DriverService) CountAvailable(ctx context.Context) (int64, error) {
+	return redis.CountAvailableDrivers(ctx, s.redisClient)
+}

@@ -1,0 +1,75 @@
+# Unit tests for alerts.yml:  promtool test rules alerts_test.yml
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'up{job="ride-service", instance="localhost:8080"}'
+        values: "1 1 0 0 0"
+      - series: 'up{job="user-auth", instance="localhost:4000"}'
+        values: "1 1 1 1 1"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: ServiceDown
+        exp_alerts:
+          - exp_labels: { severity: critical, job: ride-service, instance: "localhost:8080" }
+            exp_annotations:
+              summary: "ride-service is down"
+              description: "Prometheus has not been able to scrape ride-service (localhost:8080) for 1 minute."
+
+  - interval: 1m
+    # 10% of requests fail for 15 minutes
+    input_series:
+      - series: 'http_requests_total{job="ride-service", status="200"}'
+        values: "0+90x15"
+      - series: 'http_requests_total{job="ride-service", status="500"}'
+        values: "0+10x15"
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: HighErrorRate
+        exp_alerts:
+          - exp_labels: { severity: critical, job: ride-service }
+            exp_annotations:
+              summary: "ride-service: more than 5% of requests fail"
+              description: "10% of requests returned 5xx over the last 5 minutes."
+
+  - interval: 1m
+    # 1% of requests fail: no alert
+    input_series:
+      - series: 'http_requests_total{job="user-auth", status="200"}'
+        values: "0+99x15"
+      - series: 'http_requests_total{job="user-auth", status="500"}'
+        values: "0+1x15"
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: HighErrorRate
+        exp_alerts: []
+
+  - interval: 1m
+    input_series:
+      - series: 'drivers_available{job="ride-service"}'
+        values: "3 3 -1 -1 -1 -1"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: DriverIndexUnavailable
+        exp_alerts:
+          - exp_labels: { severity: critical, job: ride-service }
+            exp_annotations:
+              summary: "Cannot read available drivers from Redis"
+              description: "The ride service reports -1 for drivers_available: Redis is unreachable, so matching is failing."
+
+  - interval: 1m
+    input_series:
+      - series: 'ride_expired_total{job="ride-service"}'
+        values: "0 1 2 3 4 5 6"
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: RidesExpiring
+        exp_alerts:
+          - exp_labels: { severity: warning, job: ride-service }
+            exp_annotations:
+              summary: "Rides are expiring with no driver"
+              description: "6 rides were cancelled in the last 15 minutes because no driver was found."

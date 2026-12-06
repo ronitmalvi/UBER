@@ -63,6 +63,30 @@ A rider can have only one active ride at a time.
 Errors: 400 validation, 401 missing/invalid token, 403 wrong role / not your ride,
 404 not found, 409 invalid state change or duplicate.
 
+## Live updates (WebSocket)
+
+Connect to `ws://localhost:8080/ws?token=<access_token>` (or send the
+`Authorization: Bearer` header from non-browser clients). Riders and drivers
+receive JSON messages `{"type": ..., "data": ...}`:
+
+| type | who gets it | when |
+|---|---|---|
+| `connected` | the caller | right after connecting; includes `active_ride` (or `null`) so an app can resume after reconnecting |
+| `ride.status` | rider and assigned driver | DRIVER_ASSIGNED, DRIVER_ARRIVED, STARTED, COMPLETED, CANCELLED |
+| `driver.location` | rider | every driver location update while the driver is on that rider's trip |
+
+The server pings every 25 s and drops connections that stop answering.
+Connections are kept in memory, so with more than one ride-service instance
+you will need Redis pub/sub (or Kafka) to fan updates out across instances.
+
+## Metrics
+
+`GET /metrics` serves Prometheus metrics: requests and latency per route, ride
+state changes, time to find a driver, fares, expired rides, available drivers
+and live connections. Set `METRICS_TOKEN` to require a bearer token.
+Prometheus config, alert rules and the Grafana dashboard are in
+`deployments/monitoring/` at the repo root.
+
 ## Try it
 
 Start both services, then run the end-to-end script (PowerShell):

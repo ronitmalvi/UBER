@@ -6,6 +6,7 @@ import (
 
 	"go.uber.org/zap"
 
+	"github.com/ronitmalvi/UBER/ride-service-go/internal/model"
 	"github.com/ronitmalvi/UBER/ride-service-go/internal/utils"
 )
 
@@ -35,7 +36,7 @@ func (s *RideService) RetryPendingAssignments(
 		ride := &rides[i]
 
 		if now.Sub(ride.CreatedAt) >= cfg.Timeout {
-			if _, err := s.cancel(ctx, ride, "no drivers available"); err != nil {
+			if _, err := s.cancel(ctx, ride, model.CancelReasonNoDrivers); err != nil {
 				utils.L().Warn("failed to expire ride", zap.Uint("ride_id", ride.ID), zap.Error(err))
 			}
 			continue

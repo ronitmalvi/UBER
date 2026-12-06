@@ -30,6 +30,10 @@ type RideRepository interface {
 	// completed or cancelled.
 	HasActiveRide(riderID uint) (bool, error)
 
+	// FindActive returns the newest not-finished ride of the actor's rider
+	// or driver, or nil when there is none.
+	FindActive(actor Actor) (*model.Ride, error)
+
 	// FindAwaitingDriver returns REQUESTED rides with no driver that were
 	// created before the given time, oldest first.
 	FindAwaitingDriver(createdBefore time.Time, limit int) ([]model.Ride, error)

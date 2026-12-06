@@ -1,0 +1,23 @@
+# Prometheus config for the Uber backend.
+# Run from this folder:  prometheus --config.file=prometheus.yml
+# UI: http://localhost:9090  (Status > Targets shows both services)
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - alerts.yml
+
+scrape_configs:
+  - job_name: ride-service
+    static_configs:
+      - targets: ["localhost:8080"]
+    # If METRICS_TOKEN is set on the service, uncomment and use the same value:
+    # authorization:
+    #   credentials: "<METRICS_TOKEN>"
+
+  - job_name: user-auth
+    static_configs:
+      - targets: ["localhost:4000"]
+    # authorization:
+    #   credentials: "<METRICS_TOKEN>"

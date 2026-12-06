@@ -117,3 +117,8 @@ func FindNearbyDrivers(
 		},
 	).Result()
 }
+
+// CountAvailableDrivers returns how many drivers are in the matching index.
+func CountAvailableDrivers(ctx context.Context, client *goredis.Client) (int64, error) {
+	return client.ZCard(ctx, AvailableDriversKey).Result()
+}

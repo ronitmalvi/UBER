@@ -47,5 +47,10 @@ func (s *RideService) HandleDriverAssigned(
 	driverID := assigned.DriverID
 	ride.DriverID = &driverID
 
-	return s.repo.Update(ride)
+	if err := s.repo.Update(ride); err != nil {
+		return err
+	}
+
+	s.publishStatus(ctx, ride)
+	return nil
 }

@@ -30,6 +30,7 @@ func (s *RideService) loadForDriver(rideID, driverID uint) (*model.Ride, error) 
 }
 
 func (s *RideService) driverTransition(
+	ctx context.Context,
 	rideID uint,
 	driverID uint,
 	next model.RideStatus,
@@ -47,6 +48,7 @@ func (s *RideService) driverTransition(
 		return nil, err
 	}
 
+	s.publishStatus(ctx, ride)
 	return ride, nil
 }
 
@@ -56,7 +58,7 @@ func (s *RideService) MarkDriverArrived(
 	rideID uint,
 	driverID uint,
 ) (*model.Ride, error) {
-	return s.driverTransition(rideID, driverID, model.RideDriverArrived)
+	return s.driverTransition(ctx, rideID, driverID, model.RideDriverArrived)
 }
 
 // StartRide: rider is in the car and the trip begins.
@@ -65,7 +67,7 @@ func (s *RideService) StartRide(
 	rideID uint,
 	driverID uint,
 ) (*model.Ride, error) {
-	return s.driverTransition(rideID, driverID, model.RideStarted)
+	return s.driverTransition(ctx, rideID, driverID, model.RideStarted)
 }
 
 // CompleteRide ends the trip, fixes the final fare and frees the driver.
@@ -101,6 +103,7 @@ func (s *RideService) CompleteRide(
 		return nil, err
 	}
 
+	s.publishStatus(ctx, ride)
 	return ride, nil
 }
 
@@ -173,5 +176,6 @@ func (s *RideService) cancel(
 		return nil, err
 	}
 
+	s.publishStatus(ctx, ride)
 	return ride, nil
 }

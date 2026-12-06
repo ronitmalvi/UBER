@@ -1,6 +1,8 @@
 package routes
 
 import (
+	"net/http"
+
 	"github.com/gin-gonic/gin"
 
 	"github.com/ronitmalvi/UBER/ride-service-go/internal/auth"
@@ -19,8 +21,17 @@ func RegisterRoutes(
 	driverLookup auth.DriverLookup,
 	rides *rideHandler.RideHandler,
 	drivers *dhandler.DriverHandler,
+	live http.Handler,
+	metrics http.Handler,
 ) {
 	router.GET("/health", handler.Health(cfg))
+
+	// Prometheus scrape endpoint (optionally protected by METRICS_TOKEN).
+	router.GET("/metrics", gin.WrapH(metrics))
+
+	// WebSocket for live updates; it checks the token itself because
+	// browsers pass it as ?token= rather than a header.
+	router.GET("/ws", gin.WrapH(live))
 
 	api := router.Group("", auth.Authenticate(verifier))
 

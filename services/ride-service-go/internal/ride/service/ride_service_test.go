@@ -89,6 +89,28 @@ func (f *fakeRideRepository) HasActiveRide(riderID uint) (bool, error) {
 	return false, nil
 }
 
+func (f *fakeRideRepository) FindActive(actor Actor) (*model.Ride, error) {
+	var newest *model.Ride
+	for _, r := range f.rides {
+		if !r.IsActive() {
+			continue
+		}
+		if actor.RiderID != 0 && r.RiderID != actor.RiderID {
+			continue
+		}
+		if actor.DriverID != 0 && (r.DriverID == nil || *r.DriverID != actor.DriverID) {
+			continue
+		}
+		if actor.RiderID == 0 && actor.DriverID == 0 {
+			continue
+		}
+		if newest == nil || r.ID > newest.ID {
+			newest = r
+		}
+	}
+	return newest, nil
+}
+
 func (f *fakeRideRepository) FindAwaitingDriver(createdBefore time.Time, limit int) ([]model.Ride, error) {
 	var out []model.Ride
 	for _, r := range f.rides {

@@ -21,6 +21,10 @@ const (
 	RideCancelled       RideStatus = "CANCELLED"
 )
 
+// CancelReasonNoDrivers is set by the dispatcher on rides that timed out
+// waiting for a driver (metrics count these separately).
+const CancelReasonNoDrivers = "no drivers available"
+
 // allowedTransitions is the ride state machine. Anything not listed is rejected.
 var allowedTransitions = map[RideStatus][]RideStatus{
 	RideRequested:       {RideSearchingDriver, RideDriverAssigned, RideCancelled},

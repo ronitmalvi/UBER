@@ -23,6 +23,9 @@ type Config struct {
 	JWTIssuer   string
 	JWTAudience string
 
+	// MetricsToken, when set, protects GET /metrics with a bearer token.
+	MetricsToken string
+
 	RedisHost     string
 	RedisPort     string
 	RedisUsername string
@@ -89,6 +92,7 @@ func Load() *Config {
 		JWTSecret:     v.GetString("JWT_SECRET"),
 		JWTIssuer:     v.GetString("JWT_ISSUER"),
 		JWTAudience:   v.GetString("JWT_AUDIENCE"),
+		MetricsToken:  v.GetString("METRICS_TOKEN"),
 		RedisHost:     v.GetString("REDIS_HOST"),
 		RedisPort:     v.GetString("REDIS_PORT"),
 		RedisUsername: v.GetString("REDIS_USERNAME"),
